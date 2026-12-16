@@ -23,21 +23,26 @@ if [[ "$SECRET_PATH" != /* ]]; then
   SECRET_PATH="/$SECRET_PATH"
 fi
 
+TMP_FILES=()
+cleanup() {
+  if [[ ${#TMP_FILES[@]} -gt 0 ]]; then
+    rm -f "${TMP_FILES[@]}"
+  fi
+}
+trap cleanup EXIT
+
 http_post() {
   local url="$1"
   local body="$2"
   local tmp
   tmp="$(mktemp)"
+  TMP_FILES+=("$tmp")
   local http_code
-  http_code="$(curl -sS -o "$tmp" -w '%{http_code}' "$url" \
+  http_code="$(printf '%s' "$body" | curl -sS -o "$tmp" -w '%{http_code}' "$url" \
     -H 'Content-Type: application/json' \
-    -d "$body")"
+    --data-binary @-)"
   if [[ "$http_code" -lt 200 || "$http_code" -ge 300 ]]; then
     echo "ERROR: HTTP $http_code from $url" >&2
-    if [[ -s "$tmp" ]]; then
-      echo "Response:" >&2
-      cat "$tmp" >&2
-    fi
     rm -f "$tmp"
     return 1
   fi
@@ -55,10 +60,9 @@ AUTH_RESP="$(http_post "$GATEWAY/auth" "$AUTH_BODY")" || {
 }
 
 TOKEN="$(printf '%s' "$AUTH_RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-export TOKEN
 
 echo "==> Fetching secret $SECRET_PATH"
-SECRET_BODY="$(TOKEN="$TOKEN" SECRET_PATH="$SECRET_PATH" python3 -c 'import json,os; print(json.dumps({"token":os.environ["TOKEN"],"names":[os.environ["SECRET_PATH"]]}))')"
+SECRET_BODY="$(printf '%s' "$TOKEN" | SECRET_PATH="$SECRET_PATH" python3 -c 'import json,os,sys; print(json.dumps({"token":sys.stdin.read(),"names":[os.environ["SECRET_PATH"]]}))')"
 SECRET_RESP="$(http_post "$GATEWAY/get-secret-value" "$SECRET_BODY")" || {
   echo "" >&2
   echo "Secret fetch failed for: $SECRET_PATH" >&2

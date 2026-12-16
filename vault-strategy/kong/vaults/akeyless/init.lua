@@ -12,13 +12,16 @@ local kong_meta = require "kong.meta"
 local cjson = require "cjson.safe"
 local http = require "resty.http"
 
+local ok_resty_sha256, resty_sha256 = pcall(require, "resty.sha256")
+local ok_openssl_digest, openssl_digest = pcall(require, "openssl.digest")
+
 
 local type = type
-local concat = table.concat
 local gsub = string.gsub
 local sub = string.sub
 local ngx = ngx
 local decode_base64 = ngx.decode_base64
+local encode_base64 = ngx.encode_base64
 
 
 local AUTH_CACHE = {}
@@ -33,9 +36,104 @@ local function trim_trailing_slash(url)
 end
 
 
+local function has_dot_segment(path)
+  for segment in path:gmatch("[^/]+") do
+    if segment == "." or segment == ".." then
+      return true
+    end
+  end
+  return false
+end
+
+
+local function validate_gateway_url(url)
+  if type(url) ~= "string" or url == "" then
+    return nil, "gateway_url is required"
+  end
+
+  local trimmed = trim_trailing_slash(url)
+  if not trimmed:match("^https://") then
+    return nil, "gateway_url must use https://"
+  end
+
+  if trimmed:find("[%s%c%?#@]") then
+    return nil, "gateway_url must not contain whitespace, userinfo, query, or fragment"
+  end
+
+  local authority = trimmed:match("^https://([^/]+)")
+  if not authority or authority == "" then
+    return nil, "gateway_url must include a valid host"
+  end
+
+  return trimmed
+end
+
+
+local function validate_k8s_token_file(path)
+  if type(path) ~= "string" or path == "" then
+    return nil, "k8s_service_account_token_file is required"
+  end
+
+  if path:find("[%c\\]") or path:match("/$") then
+    return nil, "k8s_service_account_token_file contains invalid characters"
+  end
+
+  if has_dot_segment(path) then
+    return nil, "k8s_service_account_token_file must not contain path traversal segments"
+  end
+
+  if not (path:match("^/var/run/secrets/.+") or path:match("^/run/secrets/.+")) then
+    return nil, "k8s_service_account_token_file must reside under /var/run/secrets/ or /run/secrets/"
+  end
+
+  return path
+end
+
+
+local function sha256_b64(input)
+  if not input or input == "" then
+    return ""
+  end
+
+  if ok_resty_sha256 and resty_sha256 then
+    local sha = resty_sha256:new()
+    if sha and sha:update(input) then
+      local digest = sha:final()
+      if digest and encode_base64 then
+        return encode_base64(digest)
+      end
+    end
+  end
+
+  if ok_openssl_digest and openssl_digest then
+    local d = openssl_digest.new("sha256")
+    if d then
+      local digest = d:final(input)
+      if digest and encode_base64 then
+        return encode_base64(digest)
+      end
+    end
+  end
+
+  return nil
+end
+
+
 local function join_path(prefix, resource)
-  local path = resource or ""
+  if type(resource) ~= "string" or resource == "" then
+    return nil, "secret resource path is required"
+  end
+
+  if resource:find("[%c\\]") or has_dot_segment(resource) then
+    return nil, "invalid secret resource path"
+  end
+
+  local path = resource
   if prefix and prefix ~= "" then
+    if type(prefix) ~= "string" or prefix:find("[%c\\]") or has_dot_segment(prefix) then
+      return nil, "invalid path_prefix"
+    end
+
     local p = prefix
     if sub(p, 1, 1) ~= "/" then
       p = "/" .. p
@@ -67,7 +165,7 @@ local function read_file(path)
   f:close()
 
   if not content or content == "" then
-    return nil, "file is empty: " .. path
+    return nil, "file is empty"
   end
 
   return content:gsub("%s+$", "")
@@ -75,15 +173,64 @@ end
 
 
 local function cache_key(conf)
-  return trim_trailing_slash(conf.gateway_url) .. "|" .. tostring(conf.access_id or "") .. "|" .. conf.auth_method
+  local method = conf.auth_method or "api_key"
+  local secret_material
+  if method == "api_key" then
+    secret_material = conf.access_key or ""
+  elseif method == "universal_identity" then
+    secret_material = conf.uid_token or ""
+  end
+
+  local secret_hash = ""
+  if secret_material ~= nil then
+    secret_hash = sha256_b64(secret_material)
+    if not secret_hash then
+      return nil
+    end
+  end
+
+  return trim_trailing_slash(conf.gateway_url or "")
+    .. "|" .. method
+    .. "|" .. tostring(conf.access_id or "")
+    .. "|" .. tostring(conf.k8s_auth_config_name or "")
+    .. "|" .. tostring(conf.k8s_service_account_token_file or "")
+    .. "|" .. tostring(conf.gcp_audience or "")
+    .. "|" .. secret_hash
+end
+
+
+local function evict_expired_cache(now)
+  for k, entry in pairs(AUTH_CACHE) do
+    if not entry or entry.expires_at <= now then
+      AUTH_CACHE[k] = nil
+    end
+  end
+end
+
+
+local function sanitize_http_error(status, body)
+  if type(body) == "string" and body ~= "" then
+    local parsed = cjson.decode(body)
+    local detail = type(parsed) == "table" and (parsed.error or parsed.message)
+    if type(detail) == "string" and detail ~= "" then
+      detail = gsub(sub(detail, 1, 200), "t%-[%w_%-%.]+", "[REDACTED]")
+      return "akeyless HTTP " .. status .. ": " .. detail
+    end
+  end
+  return "akeyless HTTP " .. status
 end
 
 
 local function http_request(conf, path, body)
+  local base_url, url_err = validate_gateway_url(conf.gateway_url)
+  if not base_url then
+    return nil, url_err
+  end
+
   local client = http.new()
   client:set_timeout(conf.timeout or 10000)
 
-  local url = trim_trailing_slash(conf.gateway_url) .. path
+  local url = base_url .. path
   local res, err = client:request_uri(url, {
     method = "POST",
     body = cjson.encode(body),
@@ -99,8 +246,7 @@ local function http_request(conf, path, body)
   end
 
   if res.status < 200 or res.status >= 300 then
-    local snippet = res.body and sub(res.body, 1, 256) or ""
-    return nil, "akeyless HTTP " .. res.status .. ": " .. snippet
+    return nil, sanitize_http_error(res.status, res.body)
   end
 
   local decoded, decode_err = cjson.decode(res.body)
@@ -179,12 +325,6 @@ end
 
 
 local function fetch_gcp_cloud_id(audience)
-  local token_path = "/var/run/secrets/kubernetes.io/serviceaccount/token"
-  local jwt, err = read_file(token_path)
-  if jwt then
-    return jwt
-  end
-
   local client = http.new()
   client:set_timeout(2000)
   local res, req_err = client:request_uri(
@@ -197,7 +337,7 @@ local function fetch_gcp_cloud_id(audience)
   )
 
   if not res then
-    return nil, req_err or err
+    return nil, "gcp metadata: " .. tostring(req_err)
   end
 
   if res.status ~= 200 or not res.body or res.body == "" then
@@ -247,7 +387,11 @@ local function build_auth_body(conf)
     if not conf.k8s_auth_config_name or conf.k8s_auth_config_name == "" then
       return nil, "kubernetes auth requires config.k8s_auth_config_name"
     end
-    local jwt, jwt_err = read_file(conf.k8s_service_account_token_file)
+    local token_file, path_err = validate_k8s_token_file(conf.k8s_service_account_token_file)
+    if not token_file then
+      return nil, path_err
+    end
+    local jwt, jwt_err = read_file(token_file)
     if not jwt then
       return nil, jwt_err
     end
@@ -285,15 +429,19 @@ end
 
 local function authenticate(conf)
   if conf.auth_method == "token" then
-    local _, token = build_auth_body(conf)
-    return token
+    if type(conf.token) ~= "string" or conf.token == "" then
+      return nil, "token auth requires config.token"
+    end
+    return conf.token
   end
 
   local key = cache_key(conf)
   local now = ngx.time()
-  local cached = AUTH_CACHE[key]
-  if cached and cached.expires_at > now then
-    return cached.token
+  if key then
+    local cached = AUTH_CACHE[key]
+    if cached and cached.expires_at > now then
+      return cached.token
+    end
   end
 
   local body, err = build_auth_body(conf)
@@ -315,10 +463,13 @@ local function authenticate(conf)
     return nil, "auth response missing token"
   end
 
-  AUTH_CACHE[key] = {
-    token = token,
-    expires_at = now + 300,
-  }
+  if key then
+    evict_expired_cache(now)
+    AUTH_CACHE[key] = {
+      token = token,
+      expires_at = now + 300,
+    }
+  end
 
   return token
 end
@@ -344,12 +495,7 @@ local function extract_secret_value(response, path)
   end
 
   if value == nil then
-    local keys = {}
-    for k in pairs(response) do
-      keys[#keys + 1] = tostring(k)
-    end
     return nil, "secret not found in response for path " .. path
-      .. " (keys: " .. concat(keys, ", ") .. ")"
   end
 
   if type(value) == "table" then
@@ -373,12 +519,16 @@ local function get(conf, resource, version)
     return nil, "akeyless vault does not support secret version " .. tostring(version)
   end
 
+  local path, path_err = join_path(conf.path_prefix, resource)
+  if not path then
+    return nil, path_err
+  end
+
   local token, err = authenticate(conf)
   if not token then
     return nil, err
   end
 
-  local path = join_path(conf.path_prefix, resource)
   local res, req_err = http_request(conf, "/get-secret-value", {
     token = token,
     names = { path },

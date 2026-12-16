@@ -18,7 +18,8 @@ return {
             gateway_url = {
               type = "string",
               required = true,
-              description = "Akeyless API or Gateway URL (e.g. https://api.akeyless.io or https://gateway.example.com/api/v2).",
+              match = [[^https://[^/\s@?#]+(?:/[^\s?#]*)?$]],
+              description = "Akeyless API or Gateway HTTPS URL (e.g. https://api.akeyless.io or https://gateway.example.com/api/v2).",
             },
           },
           {
@@ -67,7 +68,8 @@ return {
             k8s_service_account_token_file = {
               type = "string",
               default = "/var/run/secrets/kubernetes.io/serviceaccount/token",
-              description = "Path to the Kubernetes service account JWT (kubernetes auth).",
+              match = [[^/(?:var/)?run/secrets/(?!.*\.\.(?:/|$)).+$]],
+              description = "Path to the Kubernetes service account JWT under /var/run/secrets/ or /run/secrets/ (kubernetes auth).",
             },
           },
           {
@@ -80,7 +82,7 @@ return {
           {
             path_prefix = {
               type = "string",
-              match = [[^/]],
+              match = [[^/(?!.*\.\.(?:/|$))]],
               description = "Optional path prefix prepended to every secret resource (e.g. /kong).",
             },
           },

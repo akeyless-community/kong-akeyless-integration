@@ -73,7 +73,12 @@ fi
 
 echo "==> Step 3: kong vault get $REFERENCE"
 echo "    (maps to Akeyless path: ${AKEYLESS_DEMO_SECRET_PATH})"
-docker compose -f "$COMPOSE_FILE" exec -T kong-gateway \
-  kong vault get "$REFERENCE"
+RESOLVED="$(docker compose -f "$COMPOSE_FILE" exec -T kong-gateway \
+  kong vault get "$REFERENCE")"
 
-echo "OK: Kong resolved the Akeyless vault reference"
+if [[ -z "$RESOLVED" ]]; then
+  echo "ERROR: Kong returned an empty value for $REFERENCE" >&2
+  exit 1
+fi
+
+echo "OK: Kong resolved the Akeyless vault reference (${#RESOLVED} bytes)"
