@@ -110,7 +110,7 @@ package.preload["resty.http"] = function()
   }
 end
 
-package.path = "./vault-strategy/?.lua;./vault-strategy/?/init.lua;" .. package.path
+package.path = "./vault-strategy/?.lua;" .. package.path
 local vault = require "kong.vaults.akeyless"
 
 local function reset_http(handler)

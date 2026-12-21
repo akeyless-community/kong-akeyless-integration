@@ -25,7 +25,16 @@ Install the Akeyless vault strategy into Kong Gateway until it is bundled native
 luarocks install kong-vault-akeyless-0.1.0-1.rockspec
 ```
 
-Or mount the strategy files from this repository into the Kong `lua_package_path`.
+Or mount the strategy files from this repository into the Kong `lua_package_path`:
+
+```bash
+# Mount vault-strategy/kong/vaults into the container, then enable the vault and point Kong at it
+-v ./vault-strategy/kong/vaults:/custom-code/kong/vaults:ro
+KONG_VAULTS=bundled,akeyless
+KONG_LUA_PACKAGE_PATH=/custom-code/?.lua;;
+```
+
+Kong must have `akeyless` in `KONG_VAULTS`, otherwise the `akeyless` vault entity is not loaded.
 
 ### decK v1.62.1+
 
@@ -133,7 +142,7 @@ When bundled by Kong, these parameters will be available via Vault entity, `kong
 Update the value in Akeyless. Configure `config.ttl` on the Vault entity so Kong refreshes periodically (default background rotation is every 60 seconds).
 
 **Can I use this with Konnect?**  
-Yes, once the backend is bundled in Kong Gateway Enterprise and supported on your Konnect data plane version.
+No. Kong's custom vault backend mechanism is incompatible with Konnect, so this integration applies to self-managed Kong Gateway (OSS or Enterprise) only.
 
 **Can I configure Vault without a Vault entity?**  
 Yes — after Kong bundles the backend, use `kong.conf` or startup environment variables (see table above). Values used before the database is initialized must use `kong.conf`/env, not the Vault entity.

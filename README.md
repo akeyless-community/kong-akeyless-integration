@@ -96,7 +96,7 @@ Until Kong bundles Akeyless natively:
 
 ```yaml
 volumes:
-  - ./vault-strategy/kong/vaults/akeyless:/usr/local/share/lua/5.1/kong/vaults/akeyless:ro
+  - ./vault-strategy/kong/vaults:/custom-code/kong/vaults:ro
 ```
 
 **Option B — LuaRocks**

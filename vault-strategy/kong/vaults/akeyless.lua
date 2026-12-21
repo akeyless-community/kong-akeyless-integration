@@ -561,6 +561,7 @@ end
 
 
 return {
+  name = "akeyless",
   VERSION = kong_meta.version,
   license_required = true,
   get = get,

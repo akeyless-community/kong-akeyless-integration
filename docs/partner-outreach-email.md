@@ -25,9 +25,9 @@ We would like to begin **joint technical validation** so Akeyless can be listed 
 |------|-------|
 | Vault entity `name` | `akeyless` |
 | Reference syntax | `{vault://akeyless-vault/<path>[/<json-key>]}` |
-| Implementation | `kong/vaults/akeyless/init.lua` + `schema.lua` |
+| Implementation | `kong/vaults/akeyless.lua` + `schema.lua` |
 | License tier | Enterprise (`license_required`) |
-| Konnect | Target: Supported |
+| Konnect | Not supported: Kong custom vault backends are incompatible with Konnect (self-managed Kong only) |
 
 ### What is in the repo
 

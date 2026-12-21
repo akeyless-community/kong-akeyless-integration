@@ -3,8 +3,8 @@
 # Prerequisites:
 #   - Kong Gateway Enterprise license (export KONG_LICENSE_DATA)
 #   - Akeyless credentials (see .env.example)
-#   - kong-vault-akeyless rock installed in the gateway image OR strategy
-#     files mounted into /usr/local/share/lua/5.1/kong/vaults/akeyless/
+#   - Strategy files mounted at /custom-code/kong/vaults (see kong-gateway below),
+#     loaded via KONG_LUA_PACKAGE_PATH; or install the kong-vault-akeyless rock
 #
 # Quick start:
 #   cp .env.example .env   # fill in credentials
@@ -61,8 +61,10 @@ services:
       KONG_ADMIN_LISTEN: 0.0.0.0:8001
       KONG_ADMIN_GUI_URL: http://localhost:8002
       KONG_LICENSE_DATA: ${KONG_LICENSE_DATA}
+      KONG_VAULTS: bundled,akeyless
+      KONG_LUA_PACKAGE_PATH: "/custom-code/?.lua;;"
     volumes:
-      - ../vault-strategy/kong/vaults/akeyless:/usr/local/share/lua/5.1/kong/vaults/akeyless:ro
+      - ../vault-strategy/kong/vaults:/custom-code/kong/vaults:ro
     healthcheck:
       test: ["CMD", "kong", "health"]
       interval: 10s

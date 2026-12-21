@@ -24,7 +24,7 @@ dependencies = {
 build = {
   type = "builtin",
   modules = {
-    ["kong.vaults.akeyless"] = "vault-strategy/kong/vaults/akeyless/init.lua",
+    ["kong.vaults.akeyless"] = "vault-strategy/kong/vaults/akeyless.lua",
     ["kong.vaults.akeyless.schema"] = "vault-strategy/kong/vaults/akeyless/schema.lua",
   },
 }

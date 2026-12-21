@@ -9,7 +9,7 @@ For Kong Gateway Enterprise engineers reviewing the Akeyless vault backend.
 ## Module layout
 
 ```
-kong/vaults/akeyless/init.lua    # strategy.get(conf, resource, version)
+kong/vaults/akeyless.lua    # strategy.get(conf, resource, version)
 kong/vaults/akeyless/schema.lua  # Vault entity subschema
 ```
 
@@ -69,7 +69,7 @@ Or mount strategy into Kong image:
 
 ```yaml
 volumes:
-  - ./vault-strategy/kong/vaults/akeyless:/usr/local/share/lua/5.1/kong/vaults/akeyless:ro
+  - ./vault-strategy/kong/vaults:/custom-code/kong/vaults:ro
 ```
 
 ```bash

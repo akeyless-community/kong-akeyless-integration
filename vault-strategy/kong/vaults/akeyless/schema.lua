@@ -1,10 +1,72 @@
 --[[
   Akeyless vault configuration schema for Kong Gateway.
 
-  Install this module as kong.vaults.akeyless.schema (see luarocks/ rockspec).
+  Loaded by Kong as kong.vaults.akeyless.schema
+  (file: kong/vaults/akeyless/schema.lua under the mounted package path).
+
+  Note: Kong evaluates the `match` keyword with Lua string patterns, not PCRE.
+  Security-sensitive format checks therefore use `custom_validator` functions.
 ]]
 
 local typedefs = require "kong.db.schema.typedefs"
+
+
+local function has_dot_segment(value)
+  for segment in (value .. "/"):gmatch("([^/]*)/") do
+    if segment == ".." then
+      return true
+    end
+  end
+  return false
+end
+
+
+local function validate_gateway_url(url)
+  if type(url) ~= "string" or url:sub(1, 8) ~= "https://" then
+    return nil, "must start with https://"
+  end
+
+  local authority = url:sub(9):match("^([^/?#]*)")
+  if authority == "" or authority:find("@", 1, true) then
+    return nil, "must have a host and must not contain userinfo"
+  end
+
+  if url:find("[?#]") or url:find("[%c%s]") then
+    return nil, "must not contain a query, fragment, whitespace or control characters"
+  end
+
+  return true
+end
+
+
+local function validate_path_prefix(prefix)
+  if type(prefix) ~= "string" or prefix:sub(1, 1) ~= "/" then
+    return nil, "must start with /"
+  end
+
+  if has_dot_segment(prefix) then
+    return nil, "must not contain .. segments"
+  end
+
+  return true
+end
+
+
+local function validate_k8s_token_file(path)
+  if type(path) ~= "string" then
+    return nil, "must be a string"
+  end
+
+  if path:sub(1, 17) ~= "/var/run/secrets/" and path:sub(1, 13) ~= "/run/secrets/" then
+    return nil, "must be under /var/run/secrets/ or /run/secrets/"
+  end
+
+  if has_dot_segment(path) then
+    return nil, "must not contain .. segments"
+  end
+
+  return true
+end
 
 
 return {
@@ -18,7 +80,7 @@ return {
             gateway_url = {
               type = "string",
               required = true,
-              match = [[^https://[^/\s@?#]+(?:/[^\s?#]*)?$]],
+              custom_validator = validate_gateway_url,
               description = "Akeyless API or Gateway HTTPS URL (e.g. https://api.akeyless.io or https://gateway.example.com/api/v2).",
             },
           },
@@ -68,7 +130,7 @@ return {
             k8s_service_account_token_file = {
               type = "string",
               default = "/var/run/secrets/kubernetes.io/serviceaccount/token",
-              match = [[^/(?:var/)?run/secrets/(?!.*\.\.(?:/|$)).+$]],
+              custom_validator = validate_k8s_token_file,
               description = "Path to the Kubernetes service account JWT under /var/run/secrets/ or /run/secrets/ (kubernetes auth).",
             },
           },
@@ -82,7 +144,7 @@ return {
           {
             path_prefix = {
               type = "string",
-              match = [[^/(?!.*\.\.(?:/|$))]],
+              custom_validator = validate_path_prefix,
               description = "Optional path prefix prepended to every secret resource (e.g. /kong).",
             },
           },

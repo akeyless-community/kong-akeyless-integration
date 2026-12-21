@@ -49,7 +49,7 @@ make validate
 ## Phase 4 — After Kong responds
 
 - [ ] Joint call with Kong Gateway / Secrets Management engineering
-- [ ] Address review feedback on `init.lua` / `schema.lua`
+- [ ] Address review feedback on `akeyless.lua` / `schema.lua`
 - [ ] Kong merges into Enterprise + publishes docs
 - [ ] Confirm listing on https://developer.konghq.com/gateway/entities/vault/#supported-vault-backends
 - [ ] Cross-link from Akeyless docs
@@ -67,7 +67,7 @@ make validate
 
 | File | Purpose |
 |------|---------|
-| `vault-strategy/kong/vaults/akeyless/init.lua` | Integration code |
+| `vault-strategy/kong/vaults/akeyless.lua` | Integration code |
 | `vault-strategy/kong/vaults/akeyless/schema.lua` | Config schema |
 | `docs/configure-akeyless-as-vault-backend.md` | Draft Kong docs page |
 | `docs/kong-engineering-handoff.md` | One-pager for engineers |

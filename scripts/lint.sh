@@ -12,7 +12,7 @@ fi
 
 echo "==> luac syntax"
 if command -v luac >/dev/null 2>&1; then
-  luac -p "$ROOT/vault-strategy/kong/vaults/akeyless/init.lua"
+  luac -p "$ROOT/vault-strategy/kong/vaults/akeyless.lua"
   luac -p "$ROOT/vault-strategy/kong/vaults/akeyless/schema.lua"
 else
   echo "skip luac (not installed)"
