@@ -16,7 +16,7 @@ Listing on developer.konghq.com requires:
 
 | Artifact | Purpose |
 |----------|---------|
-| `vault-strategy/kong/vaults/akeyless/init.lua` | Vault `get()` implementation |
+| `vault-strategy/kong/vaults/akeyless.lua` | Vault `get()` implementation |
 | `vault-strategy/kong/vaults/akeyless/schema.lua` | Vault entity config schema |
 | `kong-vault-akeyless-0.1.0-1.rockspec` | Installable package for joint testing |
 | `docs/configure-akeyless-as-vault-backend.md` | Draft Kong how-to (PR to Kong docs) |
@@ -31,7 +31,7 @@ Listing on developer.konghq.com requires:
 | Example prefix | `akeyless-vault` |
 | Reference syntax | `{vault://akeyless-vault/<resource>[/<json-key>]}` |
 | License | Enterprise (`license_required = true`) |
-| Konnect | Target: Supported |
+| Konnect | Not supported: Kong custom vault backends are incompatible with Konnect (self-managed Kong only) |
 
 ## Submission checklist
 
@@ -49,7 +49,7 @@ Listing on developer.konghq.com requires:
 Kong engineering typically integrates:
 
 ```
-kong/vaults/akeyless/init.lua
+kong/vaults/akeyless.lua
 kong/vaults/akeyless/schema.lua
 kong/conf_loader/constants.lua   # BUNDLED_VAULTS.akeyless = true
 kong/templates/kong_defaults.lua # vault_akeyless_* kong.conf keys
@@ -68,7 +68,7 @@ Submit to [Kong/docs](https://github.com/Kong/docs) (or Kong's internal docs pip
 
    Kong Gateway OSS: Not Supported
    Kong Gateway Enterprise: Supported
-   Konnect supported: Supported
+   Konnect: Not supported (custom backend; self-managed Kong only)
    ```
 
 2. **How-to page** — adapt `docs/configure-akeyless-as-vault-backend.md`
