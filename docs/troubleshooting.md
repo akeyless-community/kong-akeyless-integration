@@ -95,7 +95,7 @@ Mount or install the vault strategy:
 
 ```bash
 # Docker Compose demo mounts it automatically; or:
-luarocks make kong-vault-akeyless-0.1.0-1.rockspec
+luarocks make kong-vault-akeyless-0.1.2-1.rockspec
 ```
 
 ---

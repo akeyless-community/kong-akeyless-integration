@@ -1,13 +1,28 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.2] - 2026-12-21
 
 ### Fixed
 
-- Kong 3.9 rejected the vault schema at startup: `match` uses Lua patterns in Kong, so PCRE-style regexes were invalid. URL, `path_prefix`, and k8s token path checks now use `custom_validator` functions.
-- Module layout now matches Kong's custom vault convention: `kong/vaults/akeyless.lua` (strategy) and `kong/vaults/akeyless/schema.lua` (schema).
-- Docker Compose sets `KONG_VAULTS=bundled,akeyless` and `KONG_LUA_PACKAGE_PATH=/custom-code/?.lua;;`.
+- Kong 3.9 rejected the vault schema at startup: Kong checks `match` with Lua patterns, so the PCRE-style regexes were invalid. The `gateway_url`, `path_prefix`, and k8s token path checks now use `custom_validator` functions.
+- Docker Compose sets `KONG_VAULTS=bundled,akeyless` and `KONG_LUA_PACKAGE_PATH=/custom-code/?.lua;;`, which Kong needs to load the backend.
+
+### Changed
+
+- Module layout matches Kong's custom vault convention: the strategy is `kong/vaults/akeyless.lua` (was `kong/vaults/akeyless/init.lua`) and the schema stays at `kong/vaults/akeyless/schema.lua`. Mounts must point at `vault-strategy/kong/vaults` (see `examples/docker-compose.yml`).
 - Docs: Konnect is not supported for custom vault backends (self-managed Kong only).
+
+## [0.1.1] - 2026-12-16
+
+### Security
+
+- Auth token cache isolation: `AUTH_CACHE` is keyed by a SHA-256 digest of the credential material plus the auth configuration, to prevent cross-vault token reuse.
+- Kubernetes service account token path is restricted to `/var/run/secrets/` or `/run/secrets/` without traversal. The token is no longer read in `fetch_gcp_cloud_id()`.
+- `gateway_url` requires `https://` with no userinfo, query, or fragment. Traversal segments are rejected in `join_path()`.
+- HTTP error responses are sanitized, scripts no longer print plaintext secrets, and Docker Compose binds the Kong Admin API and GUI to `127.0.0.1`.
+- Added the Lua security unit test suite (`tests/test_akeyless_vault.lua`).
+
+> Note: 0.1.1 has the schema issue fixed in 0.1.2. Kong 3.9 does not start with 0.1.1 as shipped.
 
 ## [0.1.0] - 2026-06-16
 

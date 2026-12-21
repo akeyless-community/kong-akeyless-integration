@@ -1,5 +1,5 @@
-The LuaRocks spec lives at the repository root: `../kong-vault-akeyless-0.1.0-1.rockspec`
+The LuaRocks spec lives at the repository root: `../kong-vault-akeyless-0.1.2-1.rockspec`
 
 ```bash
-luarocks make kong-vault-akeyless-0.1.0-1.rockspec
+luarocks make kong-vault-akeyless-0.1.2-1.rockspec
 ```

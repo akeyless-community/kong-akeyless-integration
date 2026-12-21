@@ -1,10 +1,10 @@
 package = "kong-vault-akeyless"
-version = "0.1.0-1"
+version = "0.1.2-1"
 supported_platforms = { "linux", "macosx" }
 
 source = {
   url = "git+https://github.com/akeyless-community/kong-akeyless-integration.git",
-  tag = "v0.1.0",
+  tag = "v0.1.2",
 }
 
 description = {

@@ -22,7 +22,7 @@ curl -Ls https://get.konghq.com/quickstart | bash -s -- -e KONG_LICENSE_DATA
 Install the Akeyless vault strategy into Kong Gateway until it is bundled natively:
 
 ```bash
-luarocks install kong-vault-akeyless-0.1.0-1.rockspec
+luarocks install kong-vault-akeyless-0.1.2-1.rockspec
 ```
 
 Or mount the strategy files from this repository into the Kong `lua_package_path`:
