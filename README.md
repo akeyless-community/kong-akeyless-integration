@@ -102,7 +102,7 @@ volumes:
 **Option B — LuaRocks**
 
 ```bash
-luarocks make kong-vault-akeyless-0.1.0-1.rockspec
+luarocks make kong-vault-akeyless-0.1.2-1.rockspec
 ```
 
 ## Configuration
@@ -153,7 +153,7 @@ Native listing requires Kong to **bundle** the vault strategy in Gateway Enterpr
 ```
 kong-akeyless-integration/
 ├── vault-strategy/kong/vaults/akeyless/   # Lua vault backend
-├── kong-vault-akeyless-0.1.0-1.rockspec   # LuaRocks (repo root)
+├── kong-vault-akeyless-0.1.2-1.rockspec   # LuaRocks (repo root)
 ├── examples/                              # docker-compose, kong.yaml, .env
 ├── scripts/                               # validate, setup, API smoke test
 ├── .github/workflows/ci.yml               # lint + preflight
