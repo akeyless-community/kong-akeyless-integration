@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.3] - 2026-12-22
+
+### Security
+
+- A vault reference could override `gateway_url` and send the vault's credentials to another server, or override `path_prefix` and read secrets outside it. The gateway and the final secret path are now checked against operator-set allowlists. Affects 0.1.2 and earlier. If untrusted users could write references, rotate the vault's credentials.
+- Error messages redact access keys, Universal Identity tokens, and cloud and Kubernetes identity tokens, not only `t-` tokens.
+- A cached login token is dropped when Akeyless returns 401, followed by one new login attempt.
+- Responses over 1 MiB are rejected.
+
+### Breaking
+
+- `AKEYLESS_KONG_ALLOWED_GATEWAY_URLS` and `AKEYLESS_KONG_ALLOWED_PATH_PREFIXES` must be set in the Kong environment. The vault does not resolve secrets without them.
+
 ## [0.1.2] - 2026-12-21
 
 ### Fixed

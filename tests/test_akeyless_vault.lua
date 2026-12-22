@@ -100,18 +100,53 @@ package.preload["resty.http"] = function()
     new = function()
       return {
         set_timeout = function() end,
-        request_uri = function(_, url, opts)
+        parse_uri = function(_, url)
+          local host, path = url:match("^https://([^/]+)(.*)$")
+          return { "https", host, 443, path }
+        end,
+        connect = function(self, opts)
+          assert(opts.ssl_verify == true, "TLS verification must stay on")
+          self.host = opts.host
+          return true
+        end,
+        request = function(self, opts)
+          local url = "https://" .. self.host .. opts.path
           http_calls[#http_calls + 1] = { url = url, opts = opts }
           assert(http_handler, "http_handler not set")
-          return http_handler(url, opts)
+          local res = http_handler(url, opts)
+          local pending = res.body
+          res.body_reader = function()
+            local chunk = pending
+            pending = nil
+            return chunk
+          end
+          return res
         end,
+        set_keepalive = function() return true end,
+        close = function() return true end,
       }
     end,
   }
 end
 
 package.path = "./vault-strategy/?.lua;" .. package.path
-local vault = require "kong.vaults.akeyless"
+
+-- The strategy reads its allowlists from the environment at load time.
+local function load_vault(gateways, prefixes)
+  local env = {
+    AKEYLESS_KONG_ALLOWED_GATEWAY_URLS = gateways,
+    AKEYLESS_KONG_ALLOWED_PATH_PREFIXES = prefixes,
+  }
+  local real_getenv = os.getenv
+  os.getenv = function(name) return env[name] end
+  package.loaded["kong.vaults.akeyless"] = nil
+  local ok, mod = pcall(require, "kong.vaults.akeyless")
+  os.getenv = real_getenv
+  assert(ok, mod)
+  return mod
+end
+
+local vault = load_vault("https://api.akeyless.io", "/kong")
 
 local function reset_http(handler)
   http_calls = {}
@@ -302,6 +337,110 @@ test("redacts tokens and avoids raw body dump in HTTP error messages", function(
   }, "demo/secret")
   assert(val2 == nil)
   assert(err2 == "akeyless HTTP 502", "raw non-JSON body leaked: " .. tostring(err2))
+end)
+
+local function base_conf(overrides)
+  local conf = {
+    gateway_url = "https://api.akeyless.io",
+    auth_method = "api_key",
+    access_id = "p-1",
+    access_key = "k+secret/1==",
+    path_prefix = "/kong",
+  }
+  for k, v in pairs(overrides or {}) do
+    conf[k] = v
+  end
+  return conf
+end
+
+test("never contacts a gateway outside the allowlist (reference override)", function()
+  reset_http(function() error("HTTP should not be called") end)
+  for _, url in ipairs({
+    "https://evil.test",
+    "https://api.akeyless.io.evil.test",
+    "https://api.akeyless.io:8443",
+    "https://api.akeyless.io/other",
+  }) do
+    local val, err = vault.get(base_conf({ gateway_url = url }), "s")
+    assert(val == nil and err:find("ALLOWED_GATEWAY_URLS", 1, true), url .. ": " .. tostring(err))
+  end
+  assert(#http_calls == 0)
+end)
+
+test("never requests a path outside the allowed prefixes (reference override)", function()
+  reset_http(function() error("HTTP should not be called") end)
+  for _, prefix in ipairs({ "/team-b", "/kong-other", "/", "" }) do
+    local val, err = vault.get(base_conf({ path_prefix = prefix }), "s")
+    assert(val == nil and err:find("ALLOWED_PATH_PREFIXES", 1, true), prefix .. ": " .. tostring(err))
+  end
+  -- Kong drops an override that fails validation, leaving no prefix at all
+  local conf = base_conf()
+  conf.path_prefix = nil
+  assert(vault.get(conf, "s") == nil)
+  assert(#http_calls == 0)
+end)
+
+test("fails closed when an allowlist is missing or invalid", function()
+  reset_http(function() error("HTTP should not be called") end)
+  for _, env in ipairs({
+    { nil, "/kong" },
+    { "https://api.akeyless.io", nil },
+    { " , ", "/kong" },
+    { "http://api.akeyless.io", "/kong" },
+    { "https://api.akeyless.io", "kong" },
+  }) do
+    local val, err = load_vault(env[1], env[2]).get(base_conf(), "s")
+    assert(val == nil and err:find("AKEYLESS_KONG_ALLOWED_", 1, true), tostring(err))
+  end
+  assert(#http_calls == 0)
+end)
+
+test("logs in again once when a cached token is rejected", function()
+  local logins, valid = 0, "t-1"
+  reset_http(function(url, opts)
+    if url:find("/auth", 1, true) then
+      logins = logins + 1
+      valid = "t-" .. logins
+      return { status = 200, body = '{"token":"' .. valid .. '"}' }
+    end
+    if opts.body:find('"' .. valid .. '"', 1, true) then
+      return { status = 200, body = '{"/kong/s":"ok"}' }
+    end
+    return { status = 401, body = '{"error":"expired"}' }
+  end)
+  local conf = base_conf({ access_key = "relogin" })
+  assert(vault.get(conf, "s") == "ok" and logins == 1)
+  assert(vault.get(conf, "s") == "ok" and logins == 1, "token should be cached")
+  valid = "revoked"
+  assert(vault.get(conf, "s") == "ok" and logins == 2)
+
+  -- a token that is always rejected must not loop
+  valid = "revoked"
+  reset_http(function(url)
+    if url:find("/auth", 1, true) then
+      return { status = 200, body = '{"token":"t-x"}' }
+    end
+    return { status = 401, body = '{"error":"no"}' }
+  end)
+  assert(vault.get(conf, "s") == nil)
+  assert(#http_calls == 3, "expected get, login, get; saw " .. #http_calls)
+end)
+
+test("rejects oversized responses", function()
+  reset_http(function()
+    return { status = 200, body = string.rep("x", 1024 * 1024 + 1) }
+  end)
+  local val, err = vault.get(base_conf({ access_key = "big" }), "s")
+  assert(val == nil and err:find("exceeds", 1, true), tostring(err))
+end)
+
+test("redacts access keys and UID tokens echoed by the server", function()
+  reset_http(function()
+    return { status = 401, body = '{"error":"bad key k+secret/1== or u-LEAKED-1 for part-time"}' }
+  end)
+  local _, err = vault.get(base_conf(), "s")
+  assert(not err:find("k+secret/1==", 1, true) and not err:find("LEAKED", 1, true), err)
+  assert(err:find("part-time", 1, true), "ordinary words must survive: " .. err)
 end)
 
 print(string.format("\nSummary: %d passed, %d failed", passed, failed))

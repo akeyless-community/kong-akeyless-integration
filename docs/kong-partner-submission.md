@@ -18,7 +18,7 @@ Listing on developer.konghq.com requires:
 |----------|---------|
 | `vault-strategy/kong/vaults/akeyless.lua` | Vault `get()` implementation |
 | `vault-strategy/kong/vaults/akeyless/schema.lua` | Vault entity config schema |
-| `kong-vault-akeyless-0.1.2-1.rockspec` | Installable package for joint testing |
+| `kong-vault-akeyless-0.1.3-1.rockspec` | Installable package for joint testing |
 | `docs/configure-akeyless-as-vault-backend.md` | Draft Kong how-to (PR to Kong docs) |
 | `examples/docker-compose.yml` | Joint QA environment |
 | `scripts/validate-vault.sh` | E2E validation script for Kong QA |

@@ -72,6 +72,8 @@ volumes:
   - ./vault-strategy/kong/vaults:/custom-code/kong/vaults:ro
 ```
 
+Also set `AKEYLESS_KONG_ALLOWED_GATEWAY_URLS` and `AKEYLESS_KONG_ALLOWED_PATH_PREFIXES` (see the [configure guide](configure-akeyless-as-vault-backend.md#required-gateway-and-path-allowlists)).
+
 ```bash
 docker compose -f examples/docker-compose.yml exec kong-gateway \
   kong vault get '{vault://akeyless-vault/demo/api-key}'

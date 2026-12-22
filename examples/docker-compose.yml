@@ -63,6 +63,9 @@ services:
       KONG_LICENSE_DATA: ${KONG_LICENSE_DATA}
       KONG_VAULTS: bundled,akeyless
       KONG_LUA_PACKAGE_PATH: "/custom-code/?.lua;;"
+      # Required: limits where a vault reference can send credentials and read secrets
+      AKEYLESS_KONG_ALLOWED_GATEWAY_URLS: ${AKEYLESS_GATEWAY_URL:?Set AKEYLESS_GATEWAY_URL in .env}
+      AKEYLESS_KONG_ALLOWED_PATH_PREFIXES: ${AKEYLESS_PATH_PREFIX:?Set AKEYLESS_PATH_PREFIX in .env}
     volumes:
       - ../vault-strategy/kong/vaults:/custom-code/kong/vaults:ro
     healthcheck:
