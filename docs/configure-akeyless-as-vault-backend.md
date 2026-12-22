@@ -22,7 +22,7 @@ curl -Ls https://get.konghq.com/quickstart | bash -s -- -e KONG_LICENSE_DATA
 Install the Akeyless vault strategy into Kong Gateway until it is bundled natively:
 
 ```bash
-luarocks install kong-vault-akeyless-0.1.2-1.rockspec
+luarocks install kong-vault-akeyless-0.1.3-1.rockspec
 ```
 
 Or mount the strategy files from this repository into the Kong `lua_package_path`:
@@ -35,6 +35,20 @@ KONG_LUA_PACKAGE_PATH=/custom-code/?.lua;;
 ```
 
 Kong must have `akeyless` in `KONG_VAULTS`, otherwise the `akeyless` vault entity is not loaded.
+
+### Required: gateway and path allowlists
+
+Kong lets a reference override vault settings through its query string, so anyone who can write a reference could otherwise change the gateway URL or path prefix. Set both variables in the Kong process environment. The vault refuses to resolve secrets without them.
+
+```bash
+AKEYLESS_KONG_ALLOWED_GATEWAY_URLS=https://api.akeyless.io
+AKEYLESS_KONG_ALLOWED_PATH_PREFIXES=/kong
+```
+
+- Both accept comma-separated lists. A gateway must match `config.gateway_url` exactly, ignoring trailing slashes.
+- A prefix of `/kong` covers `/kong/...` but not `/kong-other/...`. Use `/` only if every path is acceptable.
+- The lists apply to the whole Kong node. If several vaults share a node, a reference can still switch between listed prefixes, so give each vault its own least-privilege Akeyless role.
+- Restart Kong after changing them.
 
 ### decK v1.62.1+
 

@@ -102,7 +102,14 @@ volumes:
 **Option B — LuaRocks**
 
 ```bash
-luarocks make kong-vault-akeyless-0.1.2-1.rockspec
+luarocks make kong-vault-akeyless-0.1.3-1.rockspec
+```
+
+**Required for both options:** set the allowlists in the Kong environment. The vault does not resolve secrets without them ([why](docs/configure-akeyless-as-vault-backend.md#required-gateway-and-path-allowlists)).
+
+```bash
+AKEYLESS_KONG_ALLOWED_GATEWAY_URLS=https://api.akeyless.io
+AKEYLESS_KONG_ALLOWED_PATH_PREFIXES=/kong
 ```
 
 ## Configuration
@@ -153,7 +160,7 @@ Native listing requires Kong to **bundle** the vault strategy in Gateway Enterpr
 ```
 kong-akeyless-integration/
 ├── vault-strategy/kong/vaults/akeyless/   # Lua vault backend
-├── kong-vault-akeyless-0.1.2-1.rockspec   # LuaRocks (repo root)
+├── kong-vault-akeyless-0.1.3-1.rockspec   # LuaRocks (repo root)
 ├── examples/                              # docker-compose, kong.yaml, .env
 ├── scripts/                               # validate, setup, API smoke test
 ├── .github/workflows/ci.yml               # lint + preflight

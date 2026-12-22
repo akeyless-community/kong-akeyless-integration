@@ -1,6 +1,6 @@
 # Partner outreach email (copy/paste)
 
-Use after the public repo is live and tagged `v0.1.2`.
+Use after the public repo is live and tagged `v0.1.3`.
 
 ---
 
